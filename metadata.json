@@ -1,0 +1,8 @@
+{
+  "name": "Big Dawgs — Quote Flow",
+  "description": "Mobile-first automated quote flow for Big Dawgs Detailing LLC with vehicle pricing calculation and lead submission.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

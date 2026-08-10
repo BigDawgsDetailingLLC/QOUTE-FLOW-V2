@@ -1,0 +1,89 @@
+--- index.html
++++ index.html
+@@ -351,11 +351,11 @@
+ };
+ 
+ const AUTO_SYMPTOMS=[
+- {id:'pets',   q:'Heavy Pet Hair / Odor', desc: 'Embedded hair requires specialized agitation brushing and extra vacuum time.',  add:40, in:1},
+- {id:'trash',  q:'Excessive Clutter / Debris', desc: 'Requires us to bag up belongings and extends vacuuming heavily.', add:30, in:1},
+- {id:'lights', q:'Headlight Restoration', desc: 'Multi-stage wet sanding and compound to restore clarity and safety.', add:69, out:1},
+- {id:'trim',   q:'Faded Trim Restoration', desc: 'Permanent ceramic dye applied to oxidized black plastics to restore deep black.', add:39, out:1},
+- {id:'spots',  q:'Hard Water Spot Removal', desc: 'Acid wash and light polish to pull baked-on mineral deposits off paint and glass.', add:59, out:1}
++ {id:'pets',   q:'Lots of pet hair or smells', desc: 'Takes extra brushing and vacuuming to pull out embedded hair.',  add:40, in:1},
++ {id:'trash',  q:'Lots of trash or clutter', desc: 'Takes extra time to bag up belongings and vacuum around things.', add:30, in:1},
++ {id:'lights', q:'Foggy or yellow headlights', desc: 'Needs wet sanding and polishing to clear them up.', add:69, out:1},
++ {id:'trim',   q:'Faded grey plastic trim', desc: 'Needs permanent dye applied to bring back the black look.', add:39, out:1},
++ {id:'spots',  q:'Water spots on paint or glass', desc: 'Needs an acid wash and light polish to get baked-on spots off.', add:59, out:1}
+ ];
+ /* Marine matrix: exterior level × interior level, priced independently.
+    Formula = (BOAT_EXT[e].r * type.e + BOAT_INT[i].r * type.i) * ft * access.mult
+@@ -361,16 +361,16 @@
+ /* Marine matrix: exterior level × interior level, priced independently.
+    Formula = (BOAT_EXT[e].r * type.e + BOAT_INT[i].r * type.i) * ft * access.mult
+    Rates are $/ft, derived from Logan's real quoted jobs. */
+ const BOAT_EXT=[
+- {k:0,n:'Not needed',       d:'Outside is fine. Nothing gets touched.',r:[0,0]},
+- {k:1,n:'Wash & Protect',   d:'Gelcoat still shines and beads. Full wash, waterline scrub, spray sealant.',r:[8,11]},
+- {k:2,n:'Cleaner Wax',      d:'Shines but stopped beading, or very light chalk. One machine pass with a cleaner wax.',r:[18,23]},
+- {k:3,n:'Polish & Seal',    d:'Dull and hazy on the sun sides. Machine polish, then sealed. Gloss comes back.',r:[29,35]},
+- {k:4,n:'Cut, Polish, Seal',d:'Chalk comes off on your hand. Compound, polish, seal. Full oxidation reset.',r:[43,53]}
++ {k:0,n:'Skip it',          d:'Outside is fine.',r:[0,0]},
++ {k:1,n:'Wash & Protect',   d:'Still shines fine. Just needs a wash, scum scrub, and spray wax.',r:[8,11]},
++ {k:2,n:'Cleaner Wax',      d:'Looks a little dull or stopped beading water. Needs a quick one-step polish.',r:[18,23]},
++ {k:3,n:'Polish & Seal',    d:'Dull and hazy on the sun sides. Needs to be polished out to bring the gloss back.',r:[29,35]},
++ {k:4,n:'Heavy Oxidation',  d:'Chalk comes off on your hand. Needs heavy compounding to save the gelcoat.',r:[43,53]}
+ ];
+ const BOAT_INT=[
+- {k:0,n:'Not needed',   d:'Inside is fine or you handle it. Left alone, left off the bill.',r:[0,0]},
+- {k:1,n:'Wipe Down',    d:'Kept covered, light use. Vinyl and surfaces wiped, floor blown and vacuumed.',r:[6,8]},
+- {k:2,n:'Full Interior',d:'A season of use. Every surface, vinyl cleaned and UV dressed, flooring, cupholders.',r:[12,15]},
+- {k:3,n:'Deep Clean',   d:'Mildew spots and set-in stains. Hand scrubbing on the vinyl, extraction on carpet.',r:[20,26]},
+- {k:4,n:'Full Restore', d:'Everything opens. Cubbies, lockers, under-seat, head and galley if it has them. Vinyl sealed.',r:[30,38]}
++ {k:0,n:'Skip it',      d:'Inside is fine or you handle it yourself.',r:[0,0]},
++ {k:1,n:'Basic Wipe Down',d:'Mostly clean already. Just needs a quick wipe down and vacuum.',r:[6,8]},
++ {k:2,n:'Normal Detail',d:'Normal season of use. Seats scrubbed and dressed, floors vacuumed, cupholders cleaned.',r:[12,15]},
++ {k:3,n:'Deep Clean',   d:'Mildew spots or set-in stains. Needs heavy scrubbing on the seats or carpet extraction.',r:[20,26]},
++ {k:4,n:'Full Restore', d:'Heavy mildew or neglect. Every compartment opened and deep cleaned.',r:[30,38]}
+ ];
+ const BOAT_TYPES=[
+@@ -391,24 +391,24 @@
+ /* Add-ons render in the symptom-picker AND on the rec as itemized lines below the base package.
+    Each is priced by ft, flat, or 'per panel' (charged as a flat range for form simplicity). */
+ const BOAT_ADDONS=[
+- {id:'bimini',    q:'Bimini Top Deep Clean', desc:'Scrubbing and UV protection applied to both sides of canvas.',         flat:[95,175]},
+- {id:'cover',     q:'Full Mooring Cover Cleaned', desc:'Draped, scrubbed, rinsed, and dried.',                flat:[85,150]},
+- {id:'panels',    q:'Isinglass / Clear Vinyl Polish', desc:'Restores clarity to cloudy enclosure panels.',           flat:[100,160]},
+- {id:'aft',       q:'Aft Deck / Swim Platform', desc:'Often requires heavy scum line removal and non-skid deck scrubbing.',               flat:[75,150]},
+- {id:'chrome',    q:'Chrome & Stainless Polish', desc:'Removes tarnish and water spots from rails and cleats.', ft:[6,9]},
+- {id:'scum',      q:'Heavy Scum / Algae Line Removal', desc:'Acid treatment and agitation for neglected hulls.',            ft:[6,9]},
+- {id:'logsAcid',  q:'Acid Brighten Pontoons', desc:'Chemical wash to strip algae and return logs to a clean, flat silver.',           ft:[14,18], onlyStyle:'pontoon'},
+- {id:'logsMir',   q:'Mirror Polish Pontoons', desc:'Multi-stage machine polishing to achieve a reflective chrome finish.',        ft:[48,72], onlyStyle:'pontoon'},
+- {id:'trailerWash',q:'Trailer Wash & Protect', desc:'Removes road grime and brake dust. Tires dressed.',            flat:[85,150]},
+- {id:'engine',    q:'Engine / Outdrive Detail', desc:'Degreasing and dressing the outboard or outdrive unit.',  flat:[65,120]},
+- {id:'ceramicInt',q:'Interior Ceramic Coating', desc:'True ceramic bond for vinyl seats. Stops staining and UV fading.', ft:[10,14]}
++ {id:'bimini',    q:'Bimini top needs cleaning', desc:'Scrubbed and sprayed with UV protectant.',         flat:[95,175]},
++ {id:'cover',     q:'Boat cover needs cleaning', desc:'Scrubbed, rinsed, and dried out.',                flat:[85,150]},
++ {id:'panels',    q:'Clear vinyl windows are cloudy', desc:'Polished out so you can see through them again.',           flat:[100,160]},
++ {id:'aft',       q:'Swim platform needs heavy scrub', desc:'For extra algae or stained non-skid decking.',               flat:[75,150]},
++ {id:'chrome',    q:'Chrome or stainless needs polish', desc:'Removes water spots and light rust from rails and cleats.', ft:[6,9]},
++ {id:'scum',      q:'Heavy algae or scum line', desc:'Needs acid treatment to pull the brown stain off the hull.',            ft:[6,9]},
++ {id:'logsAcid',  q:'Pontoons need acid washing', desc:'Strips the algae and leaves a clean, flat silver finish.',           ft:[14,18], onlyStyle:'pontoon'},
++ {id:'logsMir',   q:'Pontoons need mirror polishing', desc:'Heavy machine polishing to make them look like chrome.',        ft:[48,72], onlyStyle:'pontoon'},
++ {id:'trailerWash',q:'Trailer needs washing', desc:'Wash off road grime and brake dust. Tires dressed.',            flat:[85,150]},
++ {id:'engine',    q:'Outboard/Outdrive needs cleaning', desc:'Degreased and dressed to look new.',  flat:[65,120]},
++ {id:'ceramicInt',q:'Add ceramic coating to seats', desc:'Real ceramic bond to stop staining and UV fading.', ft:[10,14]}
+ ];
+ const BOAT_MINIMUM=350;
+ 
+@@ -412,9 +412,9 @@
+  r38:{wash:[240,300],seal:[300,370],full:[680,860],ox:[1050,1350]},
+  r45:{wash:[280,340],seal:[350,420],full:[800,1000],ox:[1250,1600]}};
+ const RV_SYMPTOMS=[
+- {id:'awning', q:'Awning Deep Clean', desc:'Rolled out, scrubbed top and bottom, and UV protected.',                   flat:[45,150]},
+- {id:'windows',q:'Skylight / Window Polish', desc:'Machine polishing to pull oxidation off plastics.',              flat:[75,150]},
+- {id:'seals',  q:'Slide-Out Seal Treatment', desc:'Conditioning rubber seals to prevent cracking and leaks.',         flat:[75,150]}
++ {id:'awning', q:'Awnings need cleaning', desc:'Rolled out, scrubbed top and bottom, and UV protected.',                   flat:[45,150]},
++ {id:'windows',q:'Foggy windows or skylights', desc:'Machine polished to get rid of the haze.',              flat:[75,150]},
++ {id:'seals',  q:'Slide-out seals need conditioning', desc:'Conditioning rubber seals so they don\'t dry rot and leak.',         flat:[75,150]}
+ ];
+ const MARINAS=['Highport','Grandpappy Point','Catfish Bay','Alberta Creek','Buncombe Creek','Lil Mineral','Big Water','Somewhere else'];

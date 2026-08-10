@@ -1,0 +1,16 @@
+{
+  "name": "big-dawgs-quote-flow",
+  "version": "1.0.0",
+  "description": "Big Dawgs Detailing LLC automated quote flow",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node -c server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@google/genai": "*",
+    "express": "^4.21.2"
+  }
+}
