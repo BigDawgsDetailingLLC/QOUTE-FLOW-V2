@@ -1,0 +1,11 @@
+mkdir -p /home/user/QOUTE-FLOW-V2/.claude && cat > /home/user/QOUTE-FLOW-V2/.claude/settings.local.json <<'EOF'
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl:*developer.setmore.com*)",
+      "Bash(mkdir:*)",
+      "Bash(cp:*)"
+    ]
+  }
+}
+EOF
