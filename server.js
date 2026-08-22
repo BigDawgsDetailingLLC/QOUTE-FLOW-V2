@@ -100,6 +100,81 @@ If they ask about something not in that context, help them without pretending yo
   }
 });
 
+// Map quote-flow package names to canonical Setmore service_name strings.
+// Auto packages map one-to-one; boat/RV combos route to a single per-type catch-all
+// because Setmore can't hold a service per combo. Ceramic upsells route by vehicle type.
+// Adding a new package to the quiz? Add a row here in the matching bucket.
+const SERVICE_MAP = {
+  auto: {
+    'Express Exterior':      'Express Exterior',
+    'Exterior Decon':        'Exterior Decon',
+    'Complete Interior':     'Complete Interior',
+    'Deep Interior Restore': 'Deep Interior Restore',
+    'Exterior Restore':      'Exterior Restore',
+    'Standard':              'Standard Detail',
+    'Signature':             'Signature Detail',
+    'Elite':                 'Elite Detail'
+  },
+  ceramic: {
+    auto: 'Ceramic Coating — Auto',
+    boat: 'Boat — Ceramic Coating (Exterior)',
+    rv:   'RV — Ceramic Coating'
+  },
+  catchall: {
+    boat:  'Boat — Custom Quoted Appointment',
+    rv:    'RV — Custom Quoted Appointment',
+    fleet: 'Fleet Consultation'
+  }
+};
+
+// Find a Setmore service by exact (case-insensitive) service_name match.
+// Returns { key, service_name } on unique hit, null otherwise. Logs when zero
+// or multiple matches so the fallback and dup states are visible in the server log.
+function findServiceByName(services, name) {
+  if (!name) return null;
+  const target = name.toLowerCase().trim();
+  const matches = services.filter(s => (s.service_name || '').toLowerCase().trim() === target);
+  if (matches.length === 1) return matches[0];
+  if (matches.length === 0) {
+    console.error(`[setmore router] no service named "${name}" on Setmore — booking will fail routing`);
+    return null;
+  }
+  console.warn(`[setmore router] ${matches.length} duplicate services named "${name}" on Setmore — using first (${matches[0].key})`);
+  return matches[0];
+}
+
+// Resolve the correct Setmore service for a quote-flow submission based on the
+// vehicle type from the quiz and the finalPkgName the quiz produced.
+function resolveService(services, vehicleType, pkgName) {
+  const pkg = (pkgName || '').trim();
+  if (!pkg) return null;
+
+  // Fleet / assistance catch-all — the "call me" and hand-quote pathways.
+  if (/^(custom hand quote|assistance request)/i.test(pkg)) {
+    return findServiceByName(services, SERVICE_MAP.catchall.fleet);
+  }
+
+  const hasCeramic = / \+ Ceramic Coating$/i.test(pkg);
+  const basePkg = hasCeramic ? pkg.replace(/ \+ Ceramic Coating$/i, '').trim() : pkg;
+  const type = ['auto', 'boat', 'rv'].includes(vehicleType) ? vehicleType : 'auto';
+
+  if (hasCeramic) {
+    return findServiceByName(services, SERVICE_MAP.ceramic[type]);
+  }
+
+  // Auto: exact-map the quiz package name to a canonical Setmore service.
+  if (type === 'auto') {
+    const canonical = SERVICE_MAP.auto[basePkg];
+    if (canonical) return findServiceByName(services, canonical);
+    // Unknown auto package — fall through to fleet consult so it doesn't misroute.
+    console.warn(`[setmore router] unknown auto package "${basePkg}" — routing to Fleet Consultation`);
+    return findServiceByName(services, SERVICE_MAP.catchall.fleet);
+  }
+
+  // Boat/RV combos always route to the per-type Custom Quoted Appointment.
+  return findServiceByName(services, SERVICE_MAP.catchall[type]);
+}
+
 // Setmore API Booking proxy — keeps Setmore API key safe on server
 app.post('/api/setmore/book', async (req, res) => {
   try {
@@ -109,12 +184,12 @@ app.post('/api/setmore/book', async (req, res) => {
       return res.json({ success: false, message: 'Setmore API key not configured yet on server.' });
     }
 
-    const { firstname, lastname, phone, email, address, vehicle, package: pkg, price, date, time } = req.body;
+    const { firstname, lastname, phone, email, address, vehicle, vehicle_type, package: pkg, price, date, time } = req.body;
 
     // Fetch access token if using Refresh Token architecture (Setmore v1 OAuth)
     let token = process.env.SETMORE_API_KEY || process.env.SETMORE_ACCESS_TOKEN;
     if (process.env.SETMORE_REFRESH_TOKEN) {
-      const tokenRes = await fetch(`https://developer.setmore.com/api/v1/o/oauth2/token?refreshToken=${process.env.SETMORE_REFRESH_TOKEN}`);
+      const tokenRes = await fetch(`https://developer.setmore.com/api/v1/o/oauth2/token?refreshToken=${encodeURIComponent(process.env.SETMORE_REFRESH_TOKEN)}`);
       const tokenData = await tokenRes.json();
       if (tokenData && tokenData.data && tokenData.data.token && tokenData.data.token.access_token) {
         token = tokenData.data.token.access_token;
@@ -137,20 +212,30 @@ app.post('/api/setmore/book', async (req, res) => {
         }
       }
 
-      // 2. Fetch Service ID if missing
+      // 2. Resolve Service ID via canonical vehicle-type + package-name mapping.
+      // The old substring `.includes()` router silently fell back to the first
+      // service on any miss — misrouting boat/RV/ceramic leads. This router
+      // exact-matches by service_name and logs when no unique match exists.
       let serviceId = req.body.service_id;
+      let resolvedServiceName = null;
       if (!serviceId) {
         const servicesRes = await fetch('https://developer.setmore.com/api/v1/bookingapi/services', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const servicesData = await servicesRes.json();
-        if (servicesData && servicesData.data && servicesData.data.services) {
-          const serviceMatch = servicesData.data.services.find(s => s.service_name.toLowerCase().includes((pkg || '').toLowerCase()));
-          if (serviceMatch) {
-            serviceId = serviceMatch.key;
-          } else if (servicesData.data.services.length > 0) {
-            serviceId = servicesData.data.services[0].key; // Fallback to first service
-          }
+        const services = (servicesData && servicesData.data && servicesData.data.services) || [];
+        const svc = resolveService(services, vehicle_type, pkg);
+        if (svc) {
+          serviceId = svc.key;
+          resolvedServiceName = svc.service_name;
+          console.log(`[setmore router] pkg="${pkg}" vehicle_type="${vehicle_type}" → "${resolvedServiceName}" (${serviceId})`);
+        } else {
+          console.error(`[setmore router] no service resolved for pkg="${pkg}" vehicle_type="${vehicle_type}" — refusing to book`);
+          return res.status(422).json({
+            success: false,
+            error: 'no_service_match',
+            message: `Could not resolve Setmore service for "${pkg}" (${vehicle_type}). Appointment not created.`
+          });
         }
       }
 
@@ -196,7 +281,7 @@ app.post('/api/setmore/book', async (req, res) => {
         customer_key: customerKey,
         start_time: setmoreStart,
         end_time: setmoreEnd,
-        comment: `Vehicle: ${vehicle || ''} | Package: ${pkg || ''} | Est. Price: ${price || ''}`
+        comment: `Vehicle: ${vehicle || ''} | Package: ${pkg || ''} | Est. Price: ${price || ''}${resolvedServiceName ? ` | Routed to: ${resolvedServiceName}` : ''}`
       };
       console.log('Setmore request payload:', JSON.stringify(payload, null, 2));
       const setmoreRes = await fetch('https://developer.setmore.com/api/v1/bookingapi/appointment/create', {
