@@ -6,6 +6,8 @@ Reference catalog of every Setmore service that mirrors the quote flow's recomme
 
 **Setmore API status:** pending — Logan is emailing `api@setmore.com` to request access. Once approved, Setmore returns a refresh token; use OAuth 2.0 at `https://developer.setmore.com/api/v1/o/oauth2/token?refreshToken=...` to get an access token, then pass as `Authorization: Bearer <token>` on all requests.
 
+**How the quote flow routes to a Setmore service.** `server.js` (`/api/setmore/book`) takes the quiz's `A.finalPkgName` and does a **case-insensitive substring match** against `service_name` from Setmore's service list: `services.find(s => s.service_name.toLowerCase().includes(pkg.toLowerCase()))`. If nothing matches, it falls back to the **first service** in the account (silent misroute). That means every possible `A.finalPkgName` value must be found as a substring inside exactly one Setmore service name, or it needs to route to a purpose-built catch-all. Auto packages match cleanly. Boat combos (e.g. `"Wash & Protect + Basic Wipe Down"`) and RV outputs (`"Wash and Seal"`, `"Full Exterior Detail"`, `"Oxidation Removal"`) do **not** match Setmore names one-to-one and must resolve to the Custom Quoted Appointment catch-alls.
+
 ## Categories (6)
 
 1. Auto Detail
@@ -32,6 +34,18 @@ Reference catalog of every Setmore service that mirrors the quote flow's recomme
 | Ceramic Coating — Auto | 360 | 399 | Starting at $399. Long-term paint protection. Final number depends on paint — quoted in person after inspection. |
 | Paint Correction Consultation | 60 | 0 | Free in-person inspection for cars with visible swirls or scratches. Clear coat thickness determines what will and won't come out. |
 
+### Auto — Symptom Add-Ons (5, stack on any auto package)
+
+These are flat adders applied on top of an auto package price when the customer flags them in the symptom picker. Not standalone Setmore services — they get rolled into the total for a single Setmore appointment.
+
+| Symptom | Add ($) | Bucket |
+|---|---:|---|
+| Pet hair or odor | +40 | Interior |
+| Trash or clutter | +30 | Interior |
+| Foggy or yellow headlights | +69 | Exterior |
+| Faded grey plastic trim | +39 | Exterior |
+| Water spots on paint or glass | +59 | Exterior |
+
 ### Boat Detail (11)
 
 | Name | Duration (min) | Price ($) | Description |
@@ -39,14 +53,51 @@ Reference catalog of every Setmore service that mirrors the quote flow's recomme
 | Boat — Wash & Protect | 180 | 200 | Full wash, waterline scrub, spray sealant. Gelcoat still shines and beads. Starting at $8/ft — scales with length and boat type. |
 | Boat — Cleaner Wax | 240 | 425 | One machine pass with a cleaner wax. Gelcoat that shines but no longer beads. Starting at $18/ft. |
 | Boat — Polish & Seal | 360 | 700 | Machine polish, then sealed. Brings gloss back on dull, hazy gelcoat. Starting at $29/ft. |
-| Boat — Cut, Polish, Seal | 480 | 1050 | Compound, polish, seal. Full oxidation reset for chalked gelcoat. Starting at $43/ft. Multi-day job for larger boats. |
+| Boat — Cut, Polish, Seal | 480 | 1050 | Compound, polish, seal. Full oxidation reset for chalked gelcoat. Starting at $43/ft. Multi-day job for larger boats. *Quiz names this tier "Heavy Oxidation" internally — the Setmore service name must stay "Cut, Polish, Seal" for the substring router to hit it.* |
 | Boat — Interior Wipe Down | 120 | 150 | Vinyl and surfaces wiped, floor blown and vacuumed. Starting at $6/ft. |
 | Boat — Full Interior | 240 | 300 | Every surface. Vinyl cleaned and UV dressed. Flooring, cupholders, lockers. Starting at $12/ft. |
 | Boat — Interior Deep Clean | 360 | 500 | Hand scrubbing on the vinyl, extraction on carpet. Removes mildew and set-in stains. Starting at $20/ft. |
 | Boat — Full Interior Restore | 480 | 750 | Everything opens. Cubbies, lockers, under-seat, head and galley. Vinyl sealed. Starting at $30/ft. Multi-day for larger boats. |
-| Boat — Ceramic Coating (Exterior) | 480 | 1100 | Long-term gelcoat protection. Starting at $45/ft — quoted in person after gelcoat inspection. |
-| Boat — Interior Ceramic Seal | 240 | 250 | Ceramic on vinyl and interior gelcoat. Starting at $10/ft. |
-| Boat — Custom Quoted Appointment | 480 | 0 | Catch-all for any boat lead after phone follow-up. Set actual duration and total when confirming. |
+| Boat — Ceramic Coating (Exterior) | 480 | 1100 | Long-term gelcoat protection. Starting at $45/ft — quoted in person after gelcoat inspection. (Quiz upsell range $45–65/ft.) |
+| Boat — Interior Ceramic Seal | 240 | 250 | Ceramic on vinyl and interior gelcoat. Starting at $10/ft (quiz range $10–14/ft). |
+| Boat — Custom Quoted Appointment | 480 | 0 | Catch-all for any boat lead after phone follow-up. Set actual duration and total when confirming. **Every boat combo from the quote flow routes here — the quiz emits combined names like `"Cleaner Wax + Normal Detail"` that no other Setmore service matches.** |
+
+### Boat matrix mechanics (pricing rules the quiz applies before booking)
+
+Boat quotes are not flat-priced — they're computed. The Setmore listing is a catch-all; the real number is derived by the quiz formula:
+
+```
+total = ( EXT_rate × type.e + INT_rate × type.i ) × ft × access.mult
+minimum = $350
+```
+
+**Exterior rates ($/ft):** Wash & Protect `$8–11`, Cleaner Wax `$18–23`, Polish & Seal `$29–35`, Cut/Polish/Seal `$43–53`.
+
+**Interior rates ($/ft):** Basic Wipe Down `$6–8`, Normal Detail `$12–15`, Deep Clean `$20–26`, Full Restore `$30–38`.
+
+**Hull-type multipliers (Ext × / Int ×):**
+
+| Hull type | Ext × | Int × |
+|---|---:|---:|
+| Pontoon or tritoon | 0.85 | 1.15 |
+| Bowrider or deck boat | 1.00 | 1.00 |
+| Center console or fishing | 1.00 | 0.85 |
+| Wake or surf boat | 1.00 | 1.12 |
+| Cuddy or walkaround | 1.05 | 1.22 |
+| Express or cabin cruiser | 1.05 | 1.45 |
+| Aluminum fishing boat | 0.70 | 0.75 |
+
+**Access multipliers (applied to total):**
+
+| Access | × |
+|---|---:|
+| On a trailer at customer's place | 1.00 |
+| On a lift | 1.08 |
+| In the water at a slip | 1.10 |
+
+**Boat ceramic (exterior)** is length-aware in the quiz: starting at `$45–65/ft`. Setmore service stays "Boat — Ceramic Coating (Exterior)".
+
+Boats over 45 ft short-circuit to a hand-quote — do not attempt to auto-book those.
 
 ### RV Detail (6)
 
@@ -57,7 +108,21 @@ Reference catalog of every Setmore service that mirrors the quote flow's recomme
 | RV — Oxidation Removal | 480 | 650 | Full compound, polish, seal. Cuts oxidation off the clear coat. $650 (under 25ft) to $1600 (39-45ft). Multi-day for larger rigs. |
 | RV — Ceramic Coating | 480 | 599 | Long-term sidewall protection. Starting at $599 — quoted in person after inspection. |
 | RV — Roof Clean & Condition | 60 | 175 | Roof washed, conditioned, seal condition reported back. $175 under 30ft / $225 over 30ft. Standalone or add-on. |
-| RV — Custom Quoted Appointment | 480 | 0 | Catch-all for any RV lead after phone follow-up. Set actual duration and total when confirming. |
+| RV — Custom Quoted Appointment | 480 | 0 | Catch-all for any RV lead after phone follow-up. Set actual duration and total when confirming. **Every RV lead from the quote flow routes here** — the quiz outputs `"Wash and Seal"`, `"Full Exterior Detail"`, or `"Oxidation Removal"`, none of which match a real Setmore RV service name as a substring one-to-one, so they'd misroute without this catch-all. |
+
+### RV pricing bands (quiz-side, for reference)
+
+RV quotes are computed from length band × condition track. The Setmore listing is a catch-all; real number comes from:
+
+| Band | Wash | Wash & Seal | Full Exterior | Oxidation Removal |
+|---|---|---|---|---|
+| Under 25 ft | $175–225 | $225–290 | $450–600 | $650–850 |
+| 26–32 ft | $200–260 | $260–320 | $560–720 | $850–1100 |
+| 33–38 ft | $240–300 | $300–370 | $680–860 | $1050–1350 |
+| 39–45 ft | $280–340 | $350–420 | $800–1000 | $1250–1600 |
+| Over 45 ft | hand-quoted | hand-quoted | hand-quoted | hand-quoted |
+
+**Roof adder** (rolled into total when the roof hasn't been done recently): `+$175` under 30 ft, `+$225` at 30 ft and over.
 
 ### Add-Ons (13)
 
@@ -99,19 +164,29 @@ Reference catalog of every Setmore service that mirrors the quote flow's recomme
 
 ## Quote-flow → Setmore service mapping
 
-For future auto-booking wire-up: when the quote flow's `submitLead()` fires, it also needs to create a matching Setmore appointment. The `A.finalPkgName` string is what recommend() populates and can key into this catalog.
+`submitLead()` posts `A.finalPkgName` to `/api/setmore/book`, which matches it against Setmore's service list using **case-insensitive substring match**. The Setmore side must be spelled so that the finalPkgName string appears as a substring of exactly one `service_name`. Anything ambiguous falls back to the first service in the account — a silent misroute.
 
-| A.finalPkgName pattern | Setmore service name |
-|---|---|
-| `Express Exterior` | Express Exterior |
-| `Exterior Decon` | Exterior Decon |
-| `Complete Interior` | Complete Interior |
-| `Deep Interior Restore` | Deep Interior Restore |
-| `Exterior Restore` | Exterior Restore |
-| `Standard` | Standard Detail |
-| `Signature` | Signature Detail |
-| `Elite` | Elite Detail |
-| `<name> + Ceramic Coating` | Ceramic Coating — Auto (auto) / Boat — Ceramic Coating (Exterior) (boat) / RV — Ceramic Coating (rv) |
-| Any boat E/I combo | Boat — Custom Quoted Appointment (single catch-all) |
-| Any RV recommendation | RV — Custom Quoted Appointment (single catch-all) |
-| Custom Hand Quote (over-45 boats/RVs, correction paint) | Fleet Consultation (repurpose as generic consult slot) |
+| A.finalPkgName the quiz emits | Setmore service name (must contain this substring) | Match type |
+|---|---|---|
+| `Express Exterior` | Express Exterior | exact |
+| `Exterior Decon` | Exterior Decon | exact |
+| `Complete Interior` | Complete Interior | exact |
+| `Deep Interior Restore` | Deep Interior Restore | exact |
+| `Exterior Restore` | Exterior Restore | exact |
+| `Standard` | Standard Detail | substring |
+| `Signature` | Signature Detail | substring |
+| `Elite` | Elite Detail | substring |
+| `Express Exterior + Ceramic Coating` (any `<auto pkg> + Ceramic Coating`) | Ceramic Coating — Auto | substring on the trailing "Ceramic Coating" — this only works if there is no other Setmore service whose name also contains "Ceramic Coating" earlier alphabetically. **See "known misroute" below.** |
+| Any boat exterior/interior combo (e.g. `Cleaner Wax + Normal Detail`, `Wash & Protect`, `+ Basic Wipe Down`) | Boat — Custom Quoted Appointment | catch-all |
+| Any RV recommendation (`Wash and Seal`, `Full Exterior Detail`, `Oxidation Removal`) | RV — Custom Quoted Appointment | catch-all |
+| Boat `<name> + Ceramic Coating` | Boat — Ceramic Coating (Exterior) | substring |
+| RV `<name> + Ceramic Coating` | RV — Ceramic Coating | substring |
+| `Custom Hand Quote` (over-45 boats/RVs, correction paint) | Fleet Consultation (generic consult slot) | catch-all |
+| `Assistance Request` (from the "call me" pathway) | Fleet Consultation (generic consult slot) | catch-all |
+
+### Known misroute risk
+
+The router uses `.includes()`, first match wins. If Setmore returns services in an order where a boat/RV ceramic service comes back **before** the auto ceramic, an auto `<pkg> + Ceramic Coating` finalPkgName could substring-match a boat ceramic. Two mitigations:
+
+1. **Prefer unique substrings** — keep the word `Auto`, `Boat`, or `RV` in each ceramic Setmore service name.
+2. **Long-term** — tighten `server.js` to route by (a) an explicit vehicle-type field passed from the quiz, then (b) service-name match within that type. Router change is out of scope for the Cowork command; the command below fixes the Setmore side.
