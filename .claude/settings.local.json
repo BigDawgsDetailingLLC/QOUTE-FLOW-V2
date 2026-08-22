@@ -1,4 +1,3 @@
-mkdir -p /home/user/QOUTE-FLOW-V2/.claude && cat > /home/user/QOUTE-FLOW-V2/.claude/settings.local.json <<'EOF'
 {
   "permissions": {
     "allow": [
@@ -8,4 +7,3 @@ mkdir -p /home/user/QOUTE-FLOW-V2/.claude && cat > /home/user/QOUTE-FLOW-V2/.cla
     ]
   }
 }
-EOF
