@@ -248,6 +248,7 @@ label.fl{font-family:'IBM Plex Mono';font-size:10px;letter-spacing:.6px;text-tra
 
 <script>
 let A={},idx=0,fired=null;
+let _pingHash=null,_pingTimer=null,_leadSubmitted=false;
 
 /* ============================================================================
    HUBSPOT INTEGRATION
@@ -1192,7 +1193,67 @@ function submitAssist() {
     submitLead();
 }
 
+// — LIVE PROGRESS / ABANDONED-QUOTE ALERTS —
+// Fires a lightweight email to Logan any time a visitor makes progress (picks an
+// option, types into a field, advances a step) and again the moment they leave the
+// tab/page before finishing, so he can personally text/call people who bail halfway
+// through. Deliberately does NOT touch HubSpot (would spam the CRM with junk
+// contacts) — this is a plain heads-up email via the same FormSubmit channel as the
+// final lead notification.
+function pingSnapshot(){
+    const s={};
+    ['firstname','lastname','name','phone','email','addr','marina','slip','date','time',
+     'type','desc','year','make','model','finalPkgName','finalPrice','src'].forEach(k=>{
+        if(A[k]) s[k]=A[k];
+    });
+    Object.keys(A).forEach(k=>{ if(/^(s_|a_|b_|r_|f_)/.test(k) && A[k]) s[k]=A[k]; });
+    return s;
+}
+
+function sendProgressPing(reason){
+    if(_leadSubmitted) return; // full booking already sent — no need for a partial alert
+    const snap=pingSnapshot();
+    const step=buildSteps()[idx]||'';
+    if(idx===0 && Object.keys(snap).length===0) return; // nothing has happened yet
+
+    const hash=JSON.stringify(snap)+'@'+step;
+    if(reason==='progress' && hash===_pingHash) return; // no new info since last ping
+    _pingHash=hash;
+
+    const who=(snap.firstname||snap.name||'Someone')+
+        (snap.phone?(' — '+snap.phone):(snap.email?(' — '+snap.email):' — no contact info yet'));
+    const subject=(reason==='exit'?'ABANDONED quote — ':'Quote in progress — ')+who;
+
+    fetch('https://formsubmit.co/ajax/bigdawgsdetails@gmail.com', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','Accept':'application/json'},
+        body:JSON.stringify({
+            _subject:subject,
+            _template:'table',
+            _captcha:'false',
+            Status:reason==='exit'?'Left the site before finishing':'Currently filling out the quote',
+            'Current Step':step,
+            ...snap
+        }),
+        keepalive:true
+    }).catch(()=>{});
+}
+
+function schedulePing(){
+    clearTimeout(_pingTimer);
+    _pingTimer=setTimeout(()=>sendProgressPing('progress'), 1200);
+}
+
+function flushPing(reason){
+    clearTimeout(_pingTimer);
+    sendProgressPing(reason||'progress');
+}
+
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') flushPing('exit'); });
+window.addEventListener('pagehide', ()=>flushPing('exit'));
+
 function submitLead() {
+    _leadSubmitted=true; // full lead is going out below — stop partial/abandoned pings for this session
     // Prefer explicit firstname/lastname fields (new). Fall back to splitting A.name
     // (for backwards compat if any old cached form was still using single-name).
     const nameParts = (A.name||'').trim().split(/\s+/);
@@ -1516,9 +1577,9 @@ function pick(k,v){
     }, 250);
 }
 
-function tog(id){A['s_'+id]=!A['s_'+id];render();}
+function tog(id){A['s_'+id]=!A['s_'+id];render();schedulePing();}
 function setFt(v){A.ft=+v;const el=document.querySelector('.slider-val');if(el)el.textContent=v+' ft';paint();}
-function paint(){document.getElementById('next').disabled=!canAdvance(buildSteps()[idx]);}
+function paint(){document.getElementById('next').disabled=!canAdvance(buildSteps()[idx]);schedulePing();}
 
 function next(){
     const s=buildSteps();
@@ -1530,6 +1591,7 @@ function next(){
     if(idx<s.length-1){
         idx++;
         render();
+        schedulePing();
     }
 }
 function saveState(){
@@ -1553,6 +1615,9 @@ function restart(){
     try{ localStorage.removeItem('bdd_quote_state'); }catch(e){}
     if(P.get('type'))A.type=P.get('type');
     idx=0;
+    _leadSubmitted=false;
+    _pingHash=null;
+    clearTimeout(_pingTimer);
     render();
 }
 
