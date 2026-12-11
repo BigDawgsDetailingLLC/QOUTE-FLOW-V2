@@ -7,7 +7,7 @@
 <meta name="description" content="Answer a few questions and get an exact, honest price for mobile detailing — cars, boats, and RVs. We come to you.">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- Google Local Business JSON-LD Schema
-     CONFIRM: reviewCount below should be your REAL Google review count before this goes live. -->
+       -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -29,8 +29,8 @@
     "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
     "opens": "07:00",
     "closes": "20:00"
-  },
-  "aggregateRating": {"@type": "AggregateRating","ratingValue": "5.0","reviewCount": "5"}
+  }
+   
 }
 </script>
 <!-- HubSpot tracking script (kept from original) -->
@@ -402,11 +402,11 @@ const CONFIG = {
   EMAIL: 'heath.turner@bigdawgsdetailing.us',
   SITE: 'https://bigdawgsdetailing.us',
 
-  // Trust bar — real numbers pulled from the Facebook page (Oct 19, 2026):
-  // "100% recommend (5 reviews)". Page intro also claims "5.0 Rating on Google".
+   
+   
   RATING: '5.0',
-  REVIEW_COUNT: '5',
-  REVIEW_LABEL: 'Facebook recommendations',
+   
+   
 
   PRICES: {
     auto: {
@@ -569,22 +569,22 @@ const MARINAS = ['Highport','Grandpappy Point','Catfish Bay','Alberta Creek','Bu
 // (gift cards apply to everyone, so they appear in all three).
 const HOUSE_ADS = {
   auto: [
-    { title:'Ceramic Coating',    text:'Lock It In — years of protection, not weeks. Starting at $399.', cta:'Ask about ceramic', href:'tel:'+CONFIG.PHONE_TEL },
+    { title:'Ceramic Coating',    text:'Ceramic coating — stays clean a lot longer than wax. Starts at $399.', cta:'Ask about ceramic', href:'tel:'+CONFIG.PHONE_TEL },
     { title:'Maintenance Plans',  text:'Keep it this clean year-round. Plans from $120 a visit.',        cta:'See plans',         href:'tel:'+CONFIG.PHONE_TEL },
-    { title:'Gift Cards',         text:'Give the clean. Gift cards good for any package.',                cta:'Get a gift card',   href:'tel:'+CONFIG.PHONE_TEL },
+    { title:'Gift Cards',         text:'Gift cards good for any package.',                cta:'Get a gift card',   href:'tel:'+CONFIG.PHONE_TEL },
     { title:'Fleet & Commercial', text:'Got 3+ vehicles? Ask about fleet rates — I come to your lot.',    cta:'Get fleet rates',   href:'tel:'+CONFIG.PHONE_TEL },
   ],
   boat: [
-    { title:'Boat Ceramic Coating',   text:'Lock It In for the water — years of gelcoat protection. Starting at $399.', cta:'Ask about ceramic',   href:'tel:'+CONFIG.PHONE_TEL },
+    { title:'Boat Ceramic Coating',   text:'Ceramic coating — gelcoat stays protected a lot longer. Starts at $399.', cta:'Ask about ceramic',   href:'tel:'+CONFIG.PHONE_TEL },
     { title:'Boat Maintenance Plans', text:'Keep her lake-ready year-round. Dockside plans from $250 a visit.',        cta:'See plans',           href:'tel:'+CONFIG.PHONE_TEL },
-    { title:'Gift Cards',             text:'Give the clean. Gift cards good for any package.',                          cta:'Get a gift card',     href:'tel:'+CONFIG.PHONE_TEL },
+    { title:'Gift Cards',             text:'Gift cards good for any package.',                          cta:'Get a gift card',     href:'tel:'+CONFIG.PHONE_TEL },
     { title:'Dockside Service',       text:'I come to your slip or lift — Highport, Grandpappy, Buncombe Creek and more.', cta:'Ask about dockside', href:'tel:'+CONFIG.PHONE_TEL },
   ],
   rv: [
-    { title:'RV Ceramic Coating',    text:'Lock In your rig — years of protection, not weeks. From $1,499.', cta:'Ask about ceramic',     href:'tel:'+CONFIG.PHONE_TEL },
+    { title:'RV Ceramic Coating',    text:'Ceramic coating for the rig — stays protected a lot longer than wax. From $1,499.', cta:'Ask about ceramic',     href:'tel:'+CONFIG.PHONE_TEL },
     { title:'RV Maintenance Plans',  text:'Keep the rig road-ready year-round. Plans from $250 a visit.',   cta:'See plans',             href:'tel:'+CONFIG.PHONE_TEL },
     { title:'RV Interior Deep Clean',text:'Bunks, dinette, bath — the whole living space, $20/ft.',          cta:'Ask about interiors',   href:'tel:'+CONFIG.PHONE_TEL },
-    { title:'Gift Cards',            text:'Give the clean. Gift cards good for any package.',                 cta:'Get a gift card',       href:'tel:'+CONFIG.PHONE_TEL },
+    { title:'Gift Cards',            text:'Gift cards good for any package.',                 cta:'Get a gift card',       href:'tel:'+CONFIG.PHONE_TEL },
   ],
 };
 // Ads follow the visitor's branch (auto→auto, boat→boat, rv→rv); anything else falls back to auto.
@@ -593,7 +593,7 @@ function adsFor(){ return HOUSE_ADS[A.type] || HOUSE_ADS.auto; }
 // ── Helpers ──
 const r5 = n => Math.round(n/5)*5;
 const money = n => '$' + n.toLocaleString();
-const span = r => r[0]===r[1] ? money(r[0]) : money(r[0]) + ' – ' + money(r[1]);
+const span = r => money(r[0]);
 const list = a => a.length===1 ? a[0] : a.length===2 ? a[0]+' and '+a[1] : a.slice(0,-1).join(', ')+', and '+a.slice(-1);
 const feet = () => { if (A.type==='boat') return +A.ft || 24; const b = RV_BANDS.find(x=>x.id===A.band); return b ? b.ft : 0; };
 const bandObj = () => A.type==='boat' ? { ft:+A.ft||24, hand:(+A.ft||24)>45 } : RV_BANDS.find(x=>x.id===A.band);
@@ -602,8 +602,8 @@ const chosen = () => sym().filter(c=>A['s_'+c.id]);
 function weight(rng,w){ const sp=rng[1]-rng[0]; return [r5(rng[0]+sp*w[0]), r5(rng[0]+sp*w[1])]; }
 function addonPriceLabel(c){
   if (c.add)  return '+' + money(c.add);
-  if (c.flat) return c.flat[0]===c.flat[1] ? '+'+money(c.flat[0]) : '+'+money(c.flat[0])+'–'+money(c.flat[1]);
-  if (c.ft)   return '+$'+c.ft[0]+'–$'+c.ft[1]+'/ft';
+  if (c.flat) return '+'+money(c.flat[0]);
+  if (c.ft)   return '+$'+c.ft[0]+'/ft';
   return '';
 }
 function vehicleLabel(){
@@ -715,8 +715,8 @@ function recommend(){
     if (A.lives==='slip') why.push("Working it in the slip means everything happens off the dock. Slower than a trailer, and it's priced in — no day-of surprises.");
 
     const inc = [];
-    if (e) inc.push(BOAT_EXT[e].n+' — exterior treatment at $'+BOAT_EXT[e].r[0]+'–$'+BOAT_EXT[e].r[1]+'/ft');
-    if (i) inc.push(BOAT_INT[i].n+' — interior treatment at $'+BOAT_INT[i].r[0]+'–$'+BOAT_INT[i].r[1]+'/ft');
+    if (e) inc.push(BOAT_EXT[e].n+' — exterior treatment at $'+BOAT_EXT[e].r[0]+'/ft');
+    if (i) inc.push(BOAT_INT[i].n+' — interior treatment at $'+BOAT_INT[i].r[0]+'/ft');
 
     let alt = null;
     if (e && e<4){
@@ -922,7 +922,7 @@ function computeQuote(){
       q.ceramicLo = r5(rr[0]*ft); q.ceramicHi = r5(rr[1]*ft);
     }
     else { q.ceramicLo = q.ceramicHi = CONFIG.PRICES.ceramicStart.rv; }
-    q.lines.push({ label:'Ceramic Coating — Lock It In', lo:q.ceramicLo, hi:q.ceramicHi,
+    q.lines.push({ label:'Ceramic Coating', lo:q.ceramicLo, hi:q.ceramicHi,
       note:'from — final price quoted in person after I see the paint' });
   }
 
@@ -938,7 +938,7 @@ function computeQuote(){
   q.totalHi = q.detailHi - q.maintSavingsHi + q.ceramicHi;
   return q;
 }
-function quoteTotalStr(q){ return q.totalLo===q.totalHi ? money(q.totalLo) : money(q.totalLo)+' – '+money(q.totalHi); }
+function quoteTotalStr(q){ return money(q.totalLo); }
 
 // Plain-text quote summary — used for Email / Text / Copy / lead payload
 function quoteText(){
@@ -952,7 +952,7 @@ function quoteText(){
   q.lines.forEach(x => {
     const neg = x.lo < 0 || x.credit;
     const a1 = Math.abs(x.lo), a2 = Math.abs(x.hi);
-    const v = a1===a2 ? money(a1) : money(a1)+' – '+money(a2);
+    const v = money(a1);
     const lbl = x.label.replace(/^\+ /,'');
     L.push((neg ? '− ' : '') + lbl + ': ' + v);
   });
@@ -972,7 +972,7 @@ function quoteText(){
 function trustHTML(){
   const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>';
   return '<div class="trust-strip">'
-    + '<div class="trust-item"><span class="stars">★★★★★</span> 100% recommend (' + CONFIG.REVIEW_COUNT + ' ' + CONFIG.REVIEW_LABEL + ')</div>'
+     + ''
     + '<div class="trust-item">' + check + ' Owner-operated</div>'
     + '<div class="trust-item">' + check + ' Licensed &amp; insured</div>'
     + '</div>';
@@ -1015,11 +1015,11 @@ function render(preserveScroll){
   else {
     const c = T[id];
     h += '<h1>' + c.h + '</h1>' + (c.sub ? '<div class="sub">' + c.sub + '</div>' : '');
-    // Early price anchoring — real ranges, no spoiler on the recommendation
+    // No price anchor here — the recommendation shows one firm price.
     if (id==='type')
-      h += '<div class="anchor">Most cars land <b>$179–$379</b>. Trucks &amp; big SUVs <b>$219–$449</b>. Boats &amp; RVs price by the foot. Your exact number is coming at the end.</div>';
+      h += '';
     if (id==='a_class')
-      h += '<div class="anchor">Cars <b>$179–$379</b> · Trucks &amp; large SUVs <b>$219–$449</b> · Vans &amp; three-row <b>$249–$509</b>, depending on what it needs.</div>';
+      h += '';
     if (c.slider){
       if (A[c.k]==null) A[c.k] = 24;
       const v = +A[c.k];
@@ -1138,7 +1138,7 @@ function scrRec(){
     + '<div class="name">' + R.name.toUpperCase() + '</div>'
     + '<div style="font-family:\'IBM Plex Mono\';font-size:11px;color:var(--dim);text-transform:uppercase;font-weight:600;letter-spacing:1px;margin-top:20px;margin-bottom:-4px;">Your price for your ' + vehicleLabel() + '</div>'
     + '<div class="price">' + quoteTotalStr(q) + '</div>'
-    + (R.whyRange ? '<div class="note">' + R.whyRange + '</div>' : '')
+    + (false ? '<div class="note">' + R.whyRange + '</div>' : '')
     + '</div><div class="body">';
 
   R.why.forEach(p => { h += '<p>' + p + '</p>'; });
@@ -1149,7 +1149,7 @@ function scrRec(){
   q.lines.forEach(x => {
     const neg = x.lo < 0 || x.credit;
     const a1 = Math.abs(x.lo), a2 = Math.abs(x.hi);
-    const v = a1===a2 ? money(a1) : money(a1)+' – '+money(a2);
+    const v = money(a1);
     h += '<div class="li-row' + (x.credit ? ' credit' : '') + '"><span>' + x.label + (x.note ? '<br><small style="color:var(--dim)">' + x.note + '</small>' : '') + '</span><span>' + (neg ? '−' : '') + v + '</span></div>';
   });
   h += '<div class="li-row total"><span>Estimated total</span><span>' + quoteTotalStr(q) + '</span></div></div>';
@@ -1169,7 +1169,7 @@ function scrRec(){
     const pitch = A.type==='boat'
       ? "Already going top tier — might as well protect the gelcoat while I'm on it. Ceramic keeps it slick and beading for seasons, not weeks. Final price depends on the gelcoat, so I'll quote it in person."
       : "Already going top tier — might as well lock in the paint while I'm on it. Ceramic keeps it slick and beading for years, not weeks. Final price depends on the paint, so I'll quote it in person.";
-    h += '<div class="alt"><b class="eyebrow">Lock It In</b><div class="alt-name">Ceramic Coating</div><span class="r">' + cLabel + '</span>'
+    h += '<div class="alt"><b class="eyebrow">Protect the finish</b><div class="alt-name">Ceramic Coating</div><span class="r">' + cLabel + '</span>'
       + '<p style="color:var(--cream);font-size:14px;margin-bottom:12px">' + pitch + '</p>'
       + '<ul class="extras-list"><li>Real protection that lasts years, not weeks like a spray sealant</li>'
       + '<li>Water and dirt slide off — washes take half the time</li>'
@@ -1185,7 +1185,7 @@ function scrRec(){
 
   // Level-up card (mid-ladder only — never shown alongside ceramic)
   if (R.alt && !(R.ceramicUpsell && A.ceramic)){
-    h += '<div class="alt"><b class="eyebrow">Level Up</b><div class="alt-name">' + R.alt.n + '</div><span class="r">' + R.alt.p + '</span>'
+    h += '<div class="alt"><b class="eyebrow">Want more?</b><div class="alt-name">' + R.alt.n + '</div><span class="r">' + R.alt.p + '</span>'
       + '<p style="color:var(--cream);font-size:14px;margin-bottom:12px">Want the whole thing? Step up to ' + R.alt.n + ' — everything above, plus more.</p>'
       + '<p style="color:var(--ink);font-weight:600;font-size:14px;margin-top:16px;">Everything in ' + R.name + ':</p>'
       + '<ul class="inc" style="margin-top:6px;margin-bottom:12px;">' + R.inc.map(i => '<li>' + i + '</li>').join('') + '</ul>';
