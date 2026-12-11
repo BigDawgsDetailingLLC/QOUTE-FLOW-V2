@@ -827,7 +827,7 @@ function buildSteps(){
     if (over()) return s.concat(['rec','contact','outcome']);
     return s.concat(['r_rig','r_cond','r_roof','symptoms','rec','contact','outcome']);
   }
-  return ['type'];
+  return A.type==='Assistance Request' ? ['type','outcome'] : ['type'];
 }
 
 const T = {
@@ -1371,7 +1371,7 @@ function formatTime(timeStr){
   return hh + ':' + parts[1] + ' ' + ap;
 }
 
-// ── Lead submission: Formspree endpoint from CONFIG, mailto: fallback ──
+// ── Callback request: sends via submitLead (FormSubmit) ──
 function submitAssist(){
   const name = document.getElementById('assistName').value.trim();
   const phone = document.getElementById('assistPhone').value.trim();
@@ -1380,7 +1380,6 @@ function submitAssist(){
   errEl.style.display = 'none';
   A.firstname = name; A.phone = phone; A.type = A.type || 'Assistance Request';
   A.finalPkgName = 'Assistance Request'; A.finalPrice = 'TBD';
-  const steps = buildSteps(); idx = steps.indexOf('outcome'); if (idx===-1) idx = steps.length - 1;
   submitLead();
 }
 function leadPayload(){
