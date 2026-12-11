@@ -336,8 +336,6 @@ label.fl .honest{color:var(--deep);font-weight:600;text-transform:none;letter-sp
 </div>
 
 <div class="layout">
-  <!-- HERO: real Big Dawgs cover art pulled from the Facebook page (Oct 2026). To swap: replace photos/hero-cover-art.jpg -->
-  <div class="hero"><img src="photos/hero-cover-art.jpg" alt="Big Dawgs Detailing, LLC — Auto, Marine, RV" onerror="this.parentNode.style.display='none'"></div>
   <aside class="rail" id="railLeft" aria-label="Offers"></aside>
   <div class="wrap"><div id="screen"></div></div>
   <aside class="rail" id="railRight" aria-label="Offers"></aside>
@@ -1047,9 +1045,9 @@ function render(preserveScroll){
   document.getElementById('screen').innerHTML = h;
 
   // Progress: honest linear math — hits 100% on the last step
-  const pct = Math.round(((idx+1) / steps.length) * 100);
+  const total = steps.length; const pct = total <= 1 ? 5 : Math.round(((idx+1) / total) * 100);
   document.getElementById('bar').style.width = pct + '%';
-  const stepWord = id==='outcome' ? 'Done' : 'Step ' + (idx+1) + ' of ' + steps.length;
+  const stepWord = id==='outcome' ? 'Done' : (total <= 1 ? 'Step 1' : 'Step ' + (idx+1) + ' of ' + total);
   document.getElementById('crumb').innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;width:100%;"><span>' + stepWord + '</span>'
     + '<span style="background:rgba(201,151,63,.18);color:var(--deep);padding:2px 10px;border-radius:10px;font-weight:700;font-size:11px;letter-spacing:.5px;">' + pct + '%</span></div>';
@@ -1145,14 +1143,6 @@ function scrRec(){
 
   R.why.forEach(p => { h += '<p>' + p + '</p>'; });
   h += '<ul class="inc">' + R.inc.map(i => '<li>' + i + '</li>').join('') + '</ul>';
-
-  // PHOTO: real job photos from the Facebook page (Oct 2026). Auto branch shows the
-  // Equinox after-shot; boat/RV keep the placeholder until real photos are added.
-  if (A.type === 'auto'){
-    h += '<div class="photo-slot has-photo"><img src="photos/vehicle-equinox-side.jpg" alt="Recent Big Dawgs detail — glossy red Equinox, Mead OK" onerror="this.parentNode.classList.remove(\'has-photo\');this.remove()"><span>Recent work — this Equinox, Mead OK</span></div>';
-  } else {
-    h += '<div class="photo-slot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Your work photo goes here —<br>a recent job like this one</span></div>';
-  }
 
   // Itemized line items
   h += '<div class="line-items">';
@@ -1303,7 +1293,7 @@ function fallbackCopy(t){ const ta=document.createElement('textarea'); ta.value=
 // ── Contact / booking-request screen ──
 function scrContact(){
   const q = computeQuote();
-  let h = '<h1>Where and when</h1>'
+  let h = '<h1>Where and when</h1><div id="leadErr" role="alert" style="display:none;margin-bottom:14px;padding:12px 14px;background:#fdecea;border:1px solid #f5c6c0;border-radius:10px;color:#7a1f1f;font-size:14px;line-height:1.5"></div>'
     + '<div class="sub">Your quote: <b style="color:var(--ink)">' + (q.R.name || 'Custom') + ' — ' + quoteTotalStr(q) + '</b>. '
     + 'Pick the day and time that works for you — <b>I\'ll text to confirm your slot.</b> Nothing here books you automatically.</div>'
     + '<div class="two"><div><label class="fl">Preferred date <span class="honest">— I\'ll confirm by text</span></label>'
@@ -1416,18 +1406,13 @@ function leadPayload(){
 // FormSubmit, which emails the full lead (name, phone, service, price and
 // preferred date/time) to heath.turner@bigdawgsdetailing.us. The FIRST
 // submission triggers a one-time activation email from FormSubmit — click it
-// once and every later lead lands in the inbox. If the POST fails, fall back
-// to opening a pre-addressed email so the lead still has a path to the owner.
+// once and every later lead lands in the inbox. If the POST fails or takes
+// longer than 15 seconds, the form shows an error and the request is NOT treated as sent.
 const LEAD_FORM_URL = 'https://formsubmit.co/ajax/heath.turner@bigdawgsdetailing.us';
 function submitLead(){
-  const data = leadPayload();
-  const done = () => { idx++; render(); };
-  const mailtoFallback = () => {
-    const subject = encodeURIComponent(data._subject);
-    const body = encodeURIComponent(Object.keys(data).filter(k=>k!=='_subject').map(k => k.replace(/_/g,' ').toUpperCase() + ': ' + data[k]).join('\n'));
-    try { window.location.href = 'mailto:' + CONFIG.LEAD_EMAIL_FALLBACK + '?subject=' + subject + '&body=' + body; } catch(e){}
-  };
-  fetch(LEAD_FORM_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' },
+  const data = leadPayload(); const nx = document.getElementById('next'); if (nx) { nx.disabled = true; nx.textContent = 'Sending…'; } const e0 = document.getElementById('leadErr'); if (e0) e0.style.display = 'none'; const ctl = new AbortController(); const leadTimer = setTimeout(() => ctl.abort(), 15000);
+  const done = () => { idx++; render(); }; const leadFail = (why) => { console.error('Lead submit failed:', why); const e = document.getElementById('leadErr'); if (e) { e.textContent = "That didn't go through — your request wasn't sent. Please tap Submit Booking Request again, or call/text (580) 916-5189 and I'll get you booked."; e.style.display = 'block'; } else { const ae = document.getElementById('assistError'); if (ae) { ae.textContent = "That didn't go through — please tap Send it again, or call/text (580) 916-5189."; ae.style.display = 'block'; } } if (buildSteps()[idx] === 'contact') { const b = document.getElementById('next'); if (b) { b.disabled = false; b.textContent = 'Submit Booking Request'; } } };
+  fetch(LEAD_FORM_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' }, signal: ctl.signal,
     body: JSON.stringify({
       _subject: data._subject, _template: 'table', _captcha: 'false',
       Name: data.name, Phone: data.phone, Email: data.email, Address: data.address,
@@ -1438,10 +1423,9 @@ function submitLead(){
       Ceramic: data.ceramic, Deposit: data.deposit, Source: data.source,
       'Quote Summary': data.quote_summary
     }) })
-    .then(r => { if (!r.ok) { console.error('Lead endpoint rejected:', r.status); mailtoFallback(); } })
-    .catch(err => { console.error('Lead endpoint error:', err); mailtoFallback(); })
-    .finally(done);
-  fireLeadConversion();
+    .then(r => { clearTimeout(leadTimer); if (r.ok) { fireLeadConversion(); done(); } else { leadFail('rejected: HTTP ' + r.status); } })
+    .catch(err => { clearTimeout(leadTimer); leadFail(err && err.name === 'AbortError' ? 'timed out after 15 seconds' : err); })
+    // done() runs only when the request succeeds (see .then above).
 }
 
 // ── Analytics (IDs from CONFIG — empty = disabled) ──
