@@ -1138,7 +1138,7 @@ function sbPhone(p){ return String(p||'').replace(/\D/g,'').slice(-10); }
 function sbCall(fn, body){
   try {
     const ctl = ('AbortController' in window) ? new AbortController() : null;
-    const t = ctl ? setTimeout(function(){ ctl.abort(); }, 2500) : null;
+    const t = ctl ? setTimeout(function(){ ctl.abort(); }, 6000) : null;
     return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
       method: 'POST',
       headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
@@ -1609,7 +1609,7 @@ function next(){
   if (s[idx]==='outcome'){ restart(); return; }
   if (idx < s.length-1){ idx++; render(); }
 }
-function saveState(){ try{ localStorage.setItem('bdd_quote_state', JSON.stringify({ A:A, idx:idx })); }catch(e){} }
+function saveState(){ try{ localStorage.setItem('bdd_quote_state', JSON.stringify({ A:A, idx:idx })); }catch(e){} sbQueueSave(); }
 function loadSavedState(){
   try{
     const raw = localStorage.getItem('bdd_quote_state');
