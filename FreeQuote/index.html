@@ -1138,16 +1138,16 @@ function sbPhone(p){ return String(p||'').replace(/\D/g,'').slice(-10); }
 function sbCall(fn, body){
   try {
     const ctl = ('AbortController' in window) ? new AbortController() : null;
-    const t = ctl ? setTimeout(function(){ ctl.abort(); }, 6000) : null;
+    const t = ctl ? setTimeout(function(){ ctl.abort(); }, 20000) : null;
     return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
       method: 'POST',
       headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       keepalive: true,
       signal: ctl ? ctl.signal : undefined
-    }).then(function(r){ if (t) clearTimeout(t); return r.ok ? r.json().catch(function(){ return null; }) : null; })
-      .catch(function(){ if (t) clearTimeout(t); return null; });
-  } catch(e){ return Promise.resolve(null); }
+    }).then(function(r){ if (t) clearTimeout(t); return r.ok ? r.json().then(function(d){ return { ok:true, data:d }; }).catch(function(){ return { ok:true, data:null }; }) : { ok:false, data:null }; })
+      .catch(function(){ if (t) clearTimeout(t); return { ok:false, data:null }; });
+  } catch(e){ return Promise.resolve({ ok:false, data:null }); }
 }
 function sbName(){ return (A.startName || ((A.firstname||'') + ' ' + (A.lastname||'')).trim() || '').trim(); }
 function sbQueueSave(){
@@ -1162,7 +1162,9 @@ function sbQueueSave(){
     const ans = Object.assign({}, A);
     delete ans.addr; delete ans.address; delete ans.marina; delete ans.slip; delete ans.quoteStartedFor;
     ans._stepId = buildSteps()[idx];
-    sbCall('save_quote', { p_phone: phone, p_name: name, p_email: A.email || '', p_answers: ans, p_step: String(idx) });
+    const body = { p_phone: phone, p_name: name, p_email: A.email || '', p_answers: ans, p_step: String(idx) };
+    const atStep = idx;
+    sbCall('save_quote', body).then(function(res){ if ((!res || !res.ok) && !sbDone) setTimeout(function(){ if (!sbDone && idx === atStep) sbCall('save_quote', body); }, 3000); });
   }, 800);
 }
 function sbRestore(row, name, phone, email){
@@ -1189,10 +1191,12 @@ function sbRestore(row, name, phone, email){
   render();
   return true;
 }
-function sbLoad(name, phone, email){
+function sbLoad(name, phone, email, retried){
   sbHold = true;
-  sbCall('load_quote', { p_phone: sbPhone(phone), p_name: name }).then(function(rows){
+  sbCall('load_quote', { p_phone: sbPhone(phone), p_name: name }).then(function(res){
+    if ((!res || !res.ok) && !retried){ setTimeout(function(){ sbLoad(name, phone, email, true); }, 3000); return; }
     sbHold = false;
+    const rows = res ? res.data : null;
     const row = Array.isArray(rows) ? rows[0] : rows;
     if (!sbRestore(row, name, phone, email)) sbQueueSave();
   });
@@ -1201,7 +1205,7 @@ function sbComplete(){
   sbDone = true;
   if (sbTimer){ clearTimeout(sbTimer); sbTimer = null; }
   const phone = sbPhone(A.phone);
-  if (phone.length === 10) sbCall('complete_quote', { p_phone: phone });
+  if (phone.length === 10) sbCall('complete_quote', { p_phone: phone }).then(function(res){ if (!res || !res.ok) setTimeout(function(){ sbCall('complete_quote', { p_phone: phone }); }, 3000); });
 }
 function scrStart(){   const nm = ((A.firstname||'') + ' ' + (A.lastname||'')).trim() || A.startName || '';   let h = "<h1>Let's get your quote started</h1>";   h += "<div class='sub'>Name and number first, then a few quick questions. I'll text your quote to that number and save your progress as you go. No spam, no password.</div>";   h += '<form onsubmit="submitStart();return false;">';   h += '<div class="fgrid">';   h += '<div class="field full"><label for="stName">Your name</label>' +        '<input id="stName" type="text" autocomplete="name" required placeholder="Name" value="' + escAttr(nm) + '" oninput="A.startName=this.value;saveProgress()"></div>';   h += '<div class="field full"><label for="stPhone">Phone number</label>' +        '<input id="stPhone" type="tel" autocomplete="tel" required placeholder="Best number to text you" value="' + escAttr(A.phone) + '" oninput="A.phone=this.value;saveProgress()"></div>';   h += "<div class='field full'><label for='stEmail'>Email <span class='honest'>(optional — we'll send your quote here)</span></label>" +        '<input id="stEmail" type="email" autocomplete="email" placeholder="you@email.com" value="' + escAttr(A.email) + '" oninput="A.email=this.value;saveProgress()"></div>';   h += '</div>';   h += '<div id="startErr" class="lead-err" style="display:none"></div>';   h += '<button class="btn-book" type="submit">Start my quote</button>';   h += "<p class='fineprint' style='text-align:center;margin-top:10px'>Takes about a minute. Nothing's booked until you say so.</p>";   h += '</form>';   return h; }
 function sendQuoteStarted(name, phone, email){   const sig = [name, phone, email].join('|');   if (A.quoteStartedFor === sig) return;   A.quoteStartedFor = sig;   const payload = {     _subject: 'Quote Started — ' + name + ' (not a booking yet)',     'Lead Type': 'Quote Started',     Status: 'Quote started — not a completed booking',     Name: name,     Phone: phone   };   if (email) { payload.Email = email; payload.email = email; }   if (A.src) payload.Source = A.src;   try {     fetch(LEAD_FORM_URL, {       method: 'POST',       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },       body: JSON.stringify(payload),       keepalive: true     }).catch(function(){});   } catch(e) { /* fire-and-forget: never block the customer */ } }
