@@ -1407,7 +1407,7 @@ function leadPayload(){
 // submission triggers a one-time activation email from FormSubmit — click it
 // once and every later lead lands in the inbox. If the POST fails or takes
 // longer than 15 seconds, the form shows an error and the request is NOT treated as sent.
-const LEAD_FORM_URL = 'https://formsubmit.co/ajax/heath.turner@bigdawgsdetailing.us';
+const LEAD_FORM_URL = 'https://formspree.io/f/meakabyy';
 function submitLead(){
   const data = leadPayload(); const nx = document.getElementById('next'); if (nx) { nx.disabled = true; nx.textContent = 'Sending…'; } const e0 = document.getElementById('leadErr'); if (e0) e0.style.display = 'none'; const ctl = new AbortController(); const leadTimer = setTimeout(() => ctl.abort(), 15000);
   const done = () => { idx++; render(); }; const leadFail = (why) => { console.error('Lead submit failed:', why); const e = document.getElementById('leadErr'); if (e) { e.textContent = "That didn't go through — your request wasn't sent. Please tap Submit Booking Request again, or call/text (580) 916-5189 and I'll get you booked."; e.style.display = 'block'; } else { const ae = document.getElementById('assistError'); if (ae) { ae.textContent = "That didn't go through — please tap Request a Callback again, or call/text (580) 916-5189."; ae.style.display = 'block'; } } if (buildSteps()[idx] === 'contact') { const b = document.getElementById('next'); if (b) { b.disabled = false; b.textContent = 'Submit Booking Request'; } } };
