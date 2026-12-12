@@ -1129,9 +1129,83 @@ function prev(){ if (idx>0){ idx--; render(); } }
 /* Start screen: contact first, before any quote questions. */
 function escAttr(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
 function saveProgress(){ if (stateActive) saveState(); }
+/* Cross-device resume via Supabase. Every call is fire-and-forget: */
+/* a slow or down backend never blocks, delays, or errors the customer. */
+const SB_URL = 'https://qbzrhmvcwugrrjragadu.supabase.co';
+const SB_KEY = 'sb_publishable_rFyihKWhFFzUSdZlJR7dHQ_7bfnLyVk';
+let sbHold = false, sbDone = false, sbTimer = null;
+function sbPhone(p){ return String(p||'').replace(/\D/g,'').slice(-10); }
+function sbCall(fn, body){
+  try {
+    const ctl = ('AbortController' in window) ? new AbortController() : null;
+    const t = ctl ? setTimeout(function(){ ctl.abort(); }, 2500) : null;
+    return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true,
+      signal: ctl ? ctl.signal : undefined
+    }).then(function(r){ if (t) clearTimeout(t); return r.ok ? r.json().catch(function(){ return null; }) : null; })
+      .catch(function(){ if (t) clearTimeout(t); return null; });
+  } catch(e){ return Promise.resolve(null); }
+}
+function sbName(){ return (A.startName || ((A.firstname||'') + ' ' + (A.lastname||'')).trim() || '').trim(); }
+function sbQueueSave(){
+  if (sbHold || sbDone || idx < 2) return;
+  if (sbPhone(A.phone).length < 10 || !sbName()) return;
+  if (sbTimer) clearTimeout(sbTimer);
+  sbTimer = setTimeout(function(){
+    sbTimer = null;
+    if (sbHold || sbDone || idx < 2) return;
+    const phone = sbPhone(A.phone), name = sbName();
+    if (phone.length < 10 || !name) return;
+    const ans = Object.assign({}, A);
+    delete ans.addr; delete ans.address; delete ans.marina; delete ans.slip; delete ans.quoteStartedFor;
+    ans._stepId = buildSteps()[idx];
+    sbCall('save_quote', { p_phone: phone, p_name: name, p_email: A.email || '', p_answers: ans, p_step: String(idx) });
+  }, 800);
+}
+function sbRestore(row, name, phone, email){
+  if (!row || row.status !== 'started' || !row.answers) return false;
+  if (idx > 1 || A.type) return false;
+  let raw = row.answers;
+  if (typeof raw === 'string'){ try { raw = JSON.parse(raw); } catch(e){ return false; } }
+  if (!raw || typeof raw !== 'object') return false;
+  const ans = Object.assign({}, raw);
+  const stepId = ans._stepId;
+  delete ans._stepId; delete ans.addr; delete ans.address; delete ans.marina; delete ans.slip;
+  A = ans;
+  A.startName = A.startName || name;
+  A.phone = phone;
+  A.email = email || row.email || A.email || '';
+  if (!A.firstname){ const parts = name.split(/\s+/); A.firstname = parts[0]; A.lastname = parts.slice(1).join(' '); }
+  const steps = buildSteps();
+  let target = stepId ? steps.indexOf(stepId) : -1;
+  if (target < 0 && row.step != null){ const n = parseInt(row.step, 10); if (!isNaN(n)) target = n; }
+  if (target < 1) target = 1;
+  idx = Math.min(target, steps.length - 1);
+  if (buildSteps()[idx] === 'outcome') idx = Math.max(1, idx - 1);
+  stateActive = true;
+  render();
+  return true;
+}
+function sbLoad(name, phone, email){
+  sbHold = true;
+  sbCall('load_quote', { p_phone: sbPhone(phone), p_name: name }).then(function(rows){
+    sbHold = false;
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    if (!sbRestore(row, name, phone, email)) sbQueueSave();
+  });
+}
+function sbComplete(){
+  sbDone = true;
+  if (sbTimer){ clearTimeout(sbTimer); sbTimer = null; }
+  const phone = sbPhone(A.phone);
+  if (phone.length === 10) sbCall('complete_quote', { p_phone: phone });
+}
 function scrStart(){   const nm = ((A.firstname||'') + ' ' + (A.lastname||'')).trim() || A.startName || '';   let h = "<h1>Let's get your quote started</h1>";   h += "<div class='sub'>Name and number first, then a few quick questions. I'll text your quote to that number and save your progress as you go. No spam, no password.</div>";   h += '<form onsubmit="submitStart();return false;">';   h += '<div class="fgrid">';   h += '<div class="field full"><label for="stName">Your name</label>' +        '<input id="stName" type="text" autocomplete="name" required placeholder="Name" value="' + escAttr(nm) + '" oninput="A.startName=this.value;saveProgress()"></div>';   h += '<div class="field full"><label for="stPhone">Phone number</label>' +        '<input id="stPhone" type="tel" autocomplete="tel" required placeholder="Best number to text you" value="' + escAttr(A.phone) + '" oninput="A.phone=this.value;saveProgress()"></div>';   h += "<div class='field full'><label for='stEmail'>Email <span class='honest'>(optional — we'll send your quote here)</span></label>" +        '<input id="stEmail" type="email" autocomplete="email" placeholder="you@email.com" value="' + escAttr(A.email) + '" oninput="A.email=this.value;saveProgress()"></div>';   h += '</div>';   h += '<div id="startErr" class="lead-err" style="display:none"></div>';   h += '<button class="btn-book" type="submit">Start my quote</button>';   h += "<p class='fineprint' style='text-align:center;margin-top:10px'>Takes about a minute. Nothing's booked until you say so.</p>";   h += '</form>';   return h; }
 function sendQuoteStarted(name, phone, email){   const sig = [name, phone, email].join('|');   if (A.quoteStartedFor === sig) return;   A.quoteStartedFor = sig;   const payload = {     _subject: 'Quote Started — ' + name + ' (not a booking yet)',     'Lead Type': 'Quote Started',     Status: 'Quote started — not a completed booking',     Name: name,     Phone: phone   };   if (email) { payload.Email = email; payload.email = email; }   if (A.src) payload.Source = A.src;   try {     fetch(LEAD_FORM_URL, {       method: 'POST',       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },       body: JSON.stringify(payload),       keepalive: true     }).catch(function(){});   } catch(e) { /* fire-and-forget: never block the customer */ } }
-function submitStart(){   const name = (document.getElementById('stName').value || '').trim();   const phone = (document.getElementById('stPhone').value || '').trim();   const email = (document.getElementById('stEmail').value || '').trim();   const err = document.getElementById('startErr');   const fail = function(msg){ if (err) { err.textContent = msg; err.style.display = 'block'; } };   if (!name) { fail('I need your name to get started.'); return; }   if (phone.replace(/\D/g,'').length < 7) { fail('I need a good phone number so I can text your quote.'); return; }   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fail("That email doesn't look right — fix it or leave it blank."); return; }   A.startName = name;   A.phone = phone;   A.email = email;   const parts = name.split(/\s+/);   A.firstname = parts[0];   A.lastname = parts.slice(1).join(' ');   sendQuoteStarted(name, phone, email);   idx++;   render(); }
+function submitStart(){   const name = (document.getElementById('stName').value || '').trim();   const phone = (document.getElementById('stPhone').value || '').trim();   const email = (document.getElementById('stEmail').value || '').trim();   const err = document.getElementById('startErr');   const fail = function(msg){ if (err) { err.textContent = msg; err.style.display = 'block'; } };   if (!name) { fail('I need your name to get started.'); return; }   if (phone.replace(/\D/g,'').length < 7) { fail('I need a good phone number so I can text your quote.'); return; }   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fail("That email doesn't look right — fix it or leave it blank."); return; }   A.startName = name;   A.phone = phone;   A.email = email;   const parts = name.split(/\s+/);   A.firstname = parts[0];   A.lastname = parts.slice(1).join(' ');   sendQuoteStarted(name, phone, email); sbDone = false; sbLoad(name, phone, email);   idx++;   render(); }
 function scrSymptoms(){
   const L = sym();
   let h = '<h1>Anything on this list?</h1>'
@@ -1471,7 +1545,7 @@ function leadPayload(){
 const LEAD_FORM_URL = 'https://formspree.io/f/meakabyy';
 function submitLead(){
   const data = leadPayload(); const nx = document.getElementById('next'); if (nx) { nx.disabled = true; nx.textContent = 'Sending…'; } const e0 = document.getElementById('leadErr'); if (e0) e0.style.display = 'none'; const ctl = new AbortController(); const leadTimer = setTimeout(() => ctl.abort(), 15000);
-  const done = () => { try { localStorage.removeItem('bdd_quote_state'); } catch(e){} stateActive = false; idx++; render(); }; const leadFail = (why) => { console.error('Lead submit failed:', why); const e = document.getElementById('leadErr'); if (e) { e.textContent = "That didn't go through — your request wasn't sent. Please tap Submit Booking Request again, or call/text (580) 916-5189 and I'll get you booked."; e.style.display = 'block'; } else { const ae = document.getElementById('assistError'); if (ae) { ae.textContent = "That didn't go through — please tap Request a Callback again, or call/text (580) 916-5189."; ae.style.display = 'block'; } } if (buildSteps()[idx] === 'contact') { const b = document.getElementById('next'); if (b) { b.disabled = false; b.textContent = 'Submit Booking Request'; } } };
+  const done = () => { sbComplete(); try { localStorage.removeItem('bdd_quote_state'); } catch(e){} stateActive = false; idx++; render(); }; const leadFail = (why) => { console.error('Lead submit failed:', why); const e = document.getElementById('leadErr'); if (e) { e.textContent = "That didn't go through — your request wasn't sent. Please tap Submit Booking Request again, or call/text (580) 916-5189 and I'll get you booked."; e.style.display = 'block'; } else { const ae = document.getElementById('assistError'); if (ae) { ae.textContent = "That didn't go through — please tap Request a Callback again, or call/text (580) 916-5189."; ae.style.display = 'block'; } } if (buildSteps()[idx] === 'contact') { const b = document.getElementById('next'); if (b) { b.disabled = false; b.textContent = 'Submit Booking Request'; } } };
   fetch(LEAD_FORM_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' }, signal: ctl.signal,
     body: JSON.stringify({
       _subject: data._subject, _template: 'table', _captcha: 'false',
@@ -1553,7 +1627,7 @@ function resumeChoice(yes){
 function restart(){
   A = {}; try{ localStorage.removeItem('bdd_quote_state'); }catch(e){}
   if (P.get('type')) A.type = P.get('type');
-  idx = 0; stateActive = true; render();
+  idx = 0; stateActive = true; sbDone = false; sbHold = false; render();
 }
 
 // ── Calendar / share helpers ──
