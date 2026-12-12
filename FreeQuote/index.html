@@ -813,21 +813,21 @@ function outcome(){
 }
 
 function buildSteps(){
-  if (!A.type) return ['type'];
-  if (A.type==='fleet') return ['type','f_count','f_kind','f_freq','contact','outcome'];
-  if (A.type==='auto')  return ['type','a_class','a_goal','a_ext','a_int','symptoms','rec','contact','outcome'];
+  if (!A.type) return ['start','type'];
+  if (A.type==='fleet') return ['start','type','f_count','f_kind','f_freq','contact','outcome'];
+  if (A.type==='auto')  return ['start','type','a_class','a_goal','a_ext','a_int','symptoms','rec','contact','outcome'];
   const over = () => { const b = bandObj(); return b && b.hand; };
   if (A.type==='boat'){
-    const s = ['type','b_len'];
+    const s = ['start','type','b_len'];
     if (over()) return s.concat(['rec','contact','outcome']);
     return s.concat(['b_style','b_lives','b_hull','b_int','symptoms','rec','contact','outcome']);
   }
   if (A.type==='rv'){
-    const s = ['type','r_len'];
+    const s = ['start','type','r_len'];
     if (over()) return s.concat(['rec','contact','outcome']);
     return s.concat(['r_rig','r_cond','r_roof','symptoms','rec','contact','outcome']);
   }
-  return A.type==='Assistance Request' ? ['type','outcome'] : ['type'];
+  return A.type==='Assistance Request' ? ['start','type','outcome'] : ['start','type'];
 }
 
 const T = {
@@ -1006,9 +1006,10 @@ function render(preserveScroll){
   const nav = document.getElementById('bottomNav');
   const backArrow = document.getElementById('backArrow');
 
-  if (id !== 'outcome') h += trustHTML();
+  if (id !== 'outcome' && id !== 'start') h += trustHTML();
 
-  if (id==='symptoms')     h += scrSymptoms();
+  if (id==='start')        h += scrStart();
+  else if (id==='symptoms') h += scrSymptoms();
   else if (id==='rec')     h += scrRec();
   else if (id==='contact') h += scrContact();
   else if (id==='outcome') h += scrOutcome();
@@ -1030,13 +1031,13 @@ function render(preserveScroll){
       c.o.forEach(o => { h += '<button class="opt' + (A[c.k]===o.v ? ' sel' : '') + '" onclick="pick(\'' + c.k + '\',\'' + o.v + '\')">'
         + o.l + (o.s ? '<small>' + o.s + '</small>' : '') + '</button>'; });
     }
-    if (idx===0){
+    if (id==='type'){
       h += '<div style="margin-top:26px;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:12px;">'
         + '<h3 style="font-family:\'Big Shoulders Display\';font-size:22px;color:var(--ink);margin-bottom:8px;">Rather just talk it through?</h3>'
         + '<p style="color:var(--dim);font-size:14px;margin-bottom:16px;">Skip the questions. Leave your info and I\'ll reach out directly.</p>'
         + '<div id="assistError" style="color:#dc2626;font-size:13px;margin-bottom:10px;display:none;"></div>'
-        + '<input type="text" id="assistName" placeholder="Name" aria-label="Name">'
-        + '<input type="tel" id="assistPhone" placeholder="Phone" aria-label="Phone">'
+        + '<input type="text" id="assistName" placeholder="Name" aria-label="Name" value="' + escAttr(((A.firstname||'')+' '+(A.lastname||'')).trim() || A.startName) + '">'
+        + '<input type="tel" id="assistPhone" placeholder="Phone" aria-label="Phone" value="' + escAttr(A.phone) + '">'
         + '<button class="btn-book" style="font-size:19px;padding:13px" onclick="submitAssist()">Request a Callback</button></div>';
       h += mobileAdsHTML(); // house ads as swipe cards on mobile, right after step 1
     }
@@ -1071,6 +1072,12 @@ function render(preserveScroll){
 function prev(){ if (idx>0){ idx--; render(); } }
 
 // ── Symptoms screen: every extra shows its price + live running total ──
+/* Start screen: contact first, before any quote questions. */
+function escAttr(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function saveProgress(){ if (stateActive) saveState(); }
+function scrStart(){   const nm = ((A.firstname||'') + ' ' + (A.lastname||'')).trim() || A.startName || '';   let h = "<h1>Let's get your quote started</h1>";   h += "<div class='sub'>Name and number first, then a few quick questions. I'll text your quote to that number and save your progress as you go. No spam, no password.</div>";   h += '<form onsubmit="submitStart();return false;">';   h += '<div class="fgrid">';   h += '<div class="field full"><label for="stName">Your name</label>' +        '<input id="stName" type="text" autocomplete="name" required placeholder="Name" value="' + escAttr(nm) + '" oninput="A.startName=this.value;saveProgress()"></div>';   h += '<div class="field full"><label for="stPhone">Phone number</label>' +        '<input id="stPhone" type="tel" autocomplete="tel" required placeholder="Best number to text you" value="' + escAttr(A.phone) + '" oninput="A.phone=this.value;saveProgress()"></div>';   h += "<div class='field full'><label for='stEmail'>Email <span class='honest'>(optional — we'll send your quote here)</span></label>" +        '<input id="stEmail" type="email" autocomplete="email" placeholder="you@email.com" value="' + escAttr(A.email) + '" oninput="A.email=this.value;saveProgress()"></div>';   h += '</div>';   h += '<div id="startErr" class="lead-err" style="display:none"></div>';   h += '<button class="btn-book" type="submit">Start my quote</button>';   h += "<p class='fineprint' style='text-align:center;margin-top:10px'>Takes about a minute. Nothing's booked until you say so.</p>";   h += '</form>';   return h; }
+function sendQuoteStarted(name, phone, email){   const sig = [name, phone, email].join('|');   if (A.quoteStartedFor === sig) return;   A.quoteStartedFor = sig;   const payload = {     _subject: 'Quote Started — ' + name + ' (not a booking yet)',     'Lead Type': 'Quote Started',     Status: 'Quote started — not a completed booking',     Name: name,     Phone: phone   };   if (email) { payload.Email = email; payload.email = email; }   if (A.src) payload.Source = A.src;   try {     fetch(LEAD_FORM_URL, {       method: 'POST',       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },       body: JSON.stringify(payload),       keepalive: true     }).catch(function(){});   } catch(e) { /* fire-and-forget: never block the customer */ } }
+function submitStart(){   const name = (document.getElementById('stName').value || '').trim();   const phone = (document.getElementById('stPhone').value || '').trim();   const email = (document.getElementById('stEmail').value || '').trim();   const err = document.getElementById('startErr');   const fail = function(msg){ if (err) { err.textContent = msg; err.style.display = 'block'; } };   if (!name) { fail('I need your name to get started.'); return; }   if (phone.replace(/\D/g,'').length < 7) { fail('I need a good phone number so I can text your quote.'); return; }   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fail("That email doesn't look right — fix it or leave it blank."); return; }   A.startName = name;   A.phone = phone;   A.email = email;   const parts = name.split(/\s+/);   A.firstname = parts[0];   A.lastname = parts.slice(1).join(' ');   sendQuoteStarted(name, phone, email);   idx++;   render(); }
 function scrSymptoms(){
   const L = sym();
   let h = '<h1>Anything on this list?</h1>'
@@ -1122,7 +1129,7 @@ function handlePhotos(input){
 }
 function tog(id){ A['s_'+id] = !A['s_'+id]; render(true); }
 function setFt(v){ A.ft = +v; const el = document.querySelector('.slider-val'); if (el) el.textContent = v + ' ft'; paint(); }
-function paint(){ document.getElementById('next').disabled = !canAdvance(buildSteps()[idx]); }
+function paint(){ if (stateActive) saveState(); document.getElementById('next').disabled = !canAdvance(buildSteps()[idx]); }
 // ── Recommendation screen ──
 function scrRec(){
   const q = computeQuote(), R = q.R;
@@ -1410,7 +1417,7 @@ function leadPayload(){
 const LEAD_FORM_URL = 'https://formspree.io/f/meakabyy';
 function submitLead(){
   const data = leadPayload(); const nx = document.getElementById('next'); if (nx) { nx.disabled = true; nx.textContent = 'Sending…'; } const e0 = document.getElementById('leadErr'); if (e0) e0.style.display = 'none'; const ctl = new AbortController(); const leadTimer = setTimeout(() => ctl.abort(), 15000);
-  const done = () => { idx++; render(); }; const leadFail = (why) => { console.error('Lead submit failed:', why); const e = document.getElementById('leadErr'); if (e) { e.textContent = "That didn't go through — your request wasn't sent. Please tap Submit Booking Request again, or call/text (580) 916-5189 and I'll get you booked."; e.style.display = 'block'; } else { const ae = document.getElementById('assistError'); if (ae) { ae.textContent = "That didn't go through — please tap Request a Callback again, or call/text (580) 916-5189."; ae.style.display = 'block'; } } if (buildSteps()[idx] === 'contact') { const b = document.getElementById('next'); if (b) { b.disabled = false; b.textContent = 'Submit Booking Request'; } } };
+  const done = () => { try { localStorage.removeItem('bdd_quote_state'); } catch(e){} stateActive = false; idx++; render(); }; const leadFail = (why) => { console.error('Lead submit failed:', why); const e = document.getElementById('leadErr'); if (e) { e.textContent = "That didn't go through — your request wasn't sent. Please tap Submit Booking Request again, or call/text (580) 916-5189 and I'll get you booked."; e.style.display = 'block'; } else { const ae = document.getElementById('assistError'); if (ae) { ae.textContent = "That didn't go through — please tap Request a Callback again, or call/text (580) 916-5189."; ae.style.display = 'block'; } } if (buildSteps()[idx] === 'contact') { const b = document.getElementById('next'); if (b) { b.disabled = false; b.textContent = 'Submit Booking Request'; } } };
   fetch(LEAD_FORM_URL, { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept':'application/json' }, signal: ctl.signal,
     body: JSON.stringify({
       _subject: data._subject, _template: 'table', _captcha: 'false',
@@ -1452,6 +1459,7 @@ function fireLeadConversion(){
 
 // ── Flow control ──
 function canAdvance(id){
+  if (id==='start') return !!((A.startName||A.firstname) && A.phone);
   if (id==='rec') return !recommend().nothing;
   if (id==='symptoms' || id==='outcome') return true;
   if (id==='contact'){
@@ -1467,6 +1475,7 @@ function pick(k,v){
   setTimeout(() => { next(); }, 250);
 }
 function next(){
+  if (buildSteps()[idx]==='start') { submitStart(); return; }
   const s = buildSteps();
   if (s[idx]==='contact'){ submitLead(); return; }
   if (s[idx]==='outcome'){ restart(); return; }
@@ -1478,7 +1487,7 @@ function loadSavedState(){
     const raw = localStorage.getItem('bdd_quote_state');
     if (!raw) return null;
     const d = JSON.parse(raw);
-    return (d && d.A && d.A.type && typeof d.idx === 'number' && d.idx > 0) ? d : null;
+    return (d && d.A && (d.A.type || d.A.startName || d.A.phone) && typeof d.idx === 'number' && d.idx >= 0) ? d : null;
   }catch(e){ return null; }
 }
 function resumeChoice(yes){
@@ -1490,7 +1499,7 @@ function resumeChoice(yes){
 function restart(){
   A = {}; try{ localStorage.removeItem('bdd_quote_state'); }catch(e){}
   if (P.get('type')) A.type = P.get('type');
-  idx = 0; render();
+  idx = 0; stateActive = true; render();
 }
 
 // ── Calendar / share helpers ──
